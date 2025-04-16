@@ -24,24 +24,37 @@
 --- Download: [https://github.com/miromannino/miro-windows-manager/raw/master/MiroWindowsManager.spoon.zip](https://github.com/miromannino/miro-windows-manager/raw/master/MiroWindowsManager.spoon.zip)
 ---
 
-local obj = {}
-obj.__index = obj
-
--- Metadata
-obj.name = "MiroWindowsManager"
-obj.version = "1.2"
-obj.author = "Miro Mannino <miro.mannino@gmail.com>"
-obj.homepage = "https://github.com/miromannino/miro-windows-management"
-obj.license = "MIT - https://opensource.org/licenses/MIT"
+--- @alias WindowState "fullscreen" | "lefthalf" | "righthalf" | "tophalf" | "bottomhalf" | "topleft" | "topright" | "bottomleft" | "bottomright" | "other"
+--- @alias Action "up" | "right" | "down" | "left" | "nextscreen"
+--- @alias Frame {x: number, y: number, w: number, h: number}
+--- @alias HotkeyMapping { mods: string[], key: string }
+--- @alias Mapping table<"up" | "right" | "down" | "left" | "nextscreen", HotkeyMapping>
+--- @class MiroWindowsManager
+--- @field name string
+--- @field version string
+--- @field author string
+--- @field homepage string
+--- @field license string
+--- @field GRID { w: number, h: number }
+local MiroWindowsManager = {
+    name = "MiroWindowsManager",
+    version = "1.2",
+    author = "Miro Mannino <miro.mannino@gmail.com>",
+    homepage = "https://github.com/miromannino/miro-windows-management",
+    license = "MIT - https://opensource.org/licenses/MIT",
+}
 
 --- MiroWindowsManager.GRID
 --- Variable
 --- The screen's size using `hs.grid.setGrid()`
 --- This parameter is used at the spoon's `:init()`
-obj.GRID = { w = 24, h = 24 }
+--- @type { w: number, h: number }
+MiroWindowsManager.GRID = { w = 24, h = 24 }
 
 -- Gets the window state: fullscreen, left half, right half, top half, bottom half, and quarters
-function obj:_getWindowState(win)
+--- @param win hs.window
+--- @return WindowState
+function MiroWindowsManager:_getWindowState(win)
     local winFrame = win:frame()
     local screenFrame = win:screen():frame()
     local tolerance = 10
@@ -104,72 +117,34 @@ function obj:_getWindowState(win)
     return "other"
 end
 
-function obj:_moveToScreen(win, nextScreen)
+--- @type table<WindowState | string, fun(f: Frame): Frame>
+local moveActions = {
+    lefthalf = function(f) return { x = f.x + f.w / 2, y = f.y, w = f.w / 2, h = f.h } end,
+    righthalf = function(f) return { x = f.x, y = f.y, w = f.w / 2, h = f.h } end,
+    tophalf = function(f) return { x = f.x, y = f.y + f.h / 2, w = f.w, h = f.h / 2 } end,
+    bottomhalf = function(f) return { x = f.x, y = f.y, w = f.w, h = f.h / 2 } end,
+    topleft = function(f) return { x = f.x + f.w / 2, y = f.y, w = f.w / 2, h = f.h / 2 } end,
+    topright = function(f) return { x = f.x, y = f.y, w = f.w / 2, h = f.h / 2 } end,
+    bottomleft = function(f) return { x = f.x + f.w / 2, y = f.y + f.h / 2, w = f.w / 2, h = f.h / 2 } end,
+    bottomright = function(f) return { x = f.x, y = f.y + f.h / 2, w = f.w / 2, h = f.h / 2 } end
+}
+
+--- @param win hs.window
+--- @param nextScreen hs.screen
+function MiroWindowsManager:_moveToScreen(win, nextScreen)
     local currentFrame = win:frame()
     local currentScreenFrame = win:screen():frame()
     local nextScreenFrame = nextScreen:frame()
-
     local state = self:_getWindowState(win)
-    local newFrame = {}
 
-    if state == "lefthalf" then
-        newFrame = {
-            x = nextScreenFrame.x + nextScreenFrame.w / 2,
-            y = nextScreenFrame.y,
-            w = nextScreenFrame.w / 2,
-            h = nextScreenFrame.h
-        }
-    elseif state == "righthalf" then
-        newFrame = {
-            x = nextScreenFrame.x,
-            y = nextScreenFrame.y,
-            w = nextScreenFrame.w / 2,
-            h = nextScreenFrame.h
-        }
-    elseif state == "tophalf" then -- Added state handling
-        newFrame = {
-            x = nextScreenFrame.x,
-            y = nextScreenFrame.y + nextScreenFrame.h / 2,
-            w = nextScreenFrame.w,
-            h = nextScreenFrame.h / 2
-        }
-    elseif state == "bottomhalf" then -- Added state handling
-        newFrame = {
-            x = nextScreenFrame.x,
-            y = nextScreenFrame.y,
-            w = nextScreenFrame.w,
-            h = nextScreenFrame.h / 2
-        }
-    elseif state == "topleft" then -- Added state handling
-        newFrame = {
-            x = nextScreenFrame.x + nextScreenFrame.w / 2,
-            y = nextScreenFrame.y,
-            w = nextScreenFrame.w / 2,
-            h = nextScreenFrame.h / 2
-        }
-    elseif state == "topright" then -- Added state handling
-        newFrame = {
-            x = nextScreenFrame.x,
-            y = nextScreenFrame.y,
-            w = nextScreenFrame.w / 2,
-            h = nextScreenFrame.h / 2
-        }
-    elseif state == "bottomleft" then -- Added state handling
-        newFrame = {
-            x = nextScreenFrame.x + nextScreenFrame.w / 2,
-            y = nextScreenFrame.y + nextScreenFrame.h / 2,
-            w = nextScreenFrame.w / 2,
-            h = nextScreenFrame.h / 2
-        }
-    elseif state == "bottomright" then -- Added state handling
-        newFrame = {
-            x = nextScreenFrame.x,
-            y = nextScreenFrame.y + nextScreenFrame.h / 2,
-            w = nextScreenFrame.w / 2,
-            h = nextScreenFrame.h / 2
-        }
+    --- @type Frame
+    local newFrame
+
+    local action = moveActions[state]
+    if action then
+        newFrame = action(nextScreenFrame)
     else
-        -- Scale coordinates proportionally
+        -- Fallback for "fullscreen", "other", or any unhandled state: Scale proportionally
         local xRatio = nextScreenFrame.w / currentScreenFrame.w
         local yRatio = nextScreenFrame.h / currentScreenFrame.h
 
@@ -185,7 +160,9 @@ function obj:_moveToScreen(win, nextScreen)
 end
 
 -- Helper function to cycle through screens
-function obj:_cycleScreen(win, direction)
+--- @param win hs.window
+--- @param direction number # 1 for next, -1 for previous
+function MiroWindowsManager:_cycleScreen(win, direction)
     local screens = hs.screen.allScreens()
     if #screens <= 1 then return end -- No other screen to move to
 
@@ -217,6 +194,7 @@ function obj:_cycleScreen(win, direction)
     end
 end
 
+--- @type table<WindowState | string, fun(f: Frame): Frame>
 local resizeActions = {
     fullscreen = function(f) return { x = f.x, y = f.y, w = f.w, h = f.h } end,
     lefthalf = function(f) return { x = f.x, y = f.y, w = f.w / 2, h = f.h } end,
@@ -230,7 +208,9 @@ local resizeActions = {
 }
 
 -- Generic resize function that uses the lookup table
-function obj:_resizeWindow(win, position)
+--- @param win hs.window
+--- @param position WindowState | string
+function MiroWindowsManager:_resizeWindow(win, position)
     local action = resizeActions[position]
     if not action then
         print("Invalid position: " .. position)
@@ -264,10 +244,12 @@ end
 ---   nextscreen = {hyper, "n"}
 --- })
 --- ```
-function obj:bindHotkeys(mapping)
+--- @param mapping Mapping
+function MiroWindowsManager:bindHotkeys(mapping)
     hs.inspect(mapping)
     print("Bind Hotkeys for Miro's Windows Manager")
 
+    --- @param action Action
     local function handleKeyEvent(action)
         local win = hs.window.focusedWindow()
         if not win then return end
@@ -361,11 +343,11 @@ function obj:bindHotkeys(mapping)
     end
 end
 
-function obj:init()
+function MiroWindowsManager:init()
     print("Initializing Miro's Windows Manager")
-    hs.grid.setGrid(obj.GRID.w .. 'x' .. obj.GRID.h)
+    hs.grid.setGrid(MiroWindowsManager.GRID.w .. 'x' .. MiroWindowsManager.GRID.h)
     hs.grid.MARGINX = 0
     hs.grid.MARGINY = 0
 end
 
-return obj
+return MiroWindowsManager
