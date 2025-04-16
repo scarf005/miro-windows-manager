@@ -40,13 +40,6 @@ obj.license = "MIT - https://opensource.org/licenses/MIT"
 --- This parameter is used at the spoon's `:init()`
 obj.GRID = { w = 24, h = 24 }
 
-obj._pressed = {
-    up = false,
-    down = false,
-    left = false,
-    right = false
-}
-
 -- Gets the window state: fullscreen, left half, right half, top half, bottom half, and quarters
 function obj:_getWindowState(win)
     local winFrame = win:frame()
@@ -224,109 +217,29 @@ function obj:_cycleScreen(win, direction)
     end
 end
 
-function obj:_fullScreen(win)
+local resizeActions = {
+    fullscreen = function(f) return { x = f.x, y = f.y, w = f.w, h = f.h } end,
+    lefthalf = function(f) return { x = f.x, y = f.y, w = f.w / 2, h = f.h } end,
+    righthalf = function(f) return { x = f.x + f.w / 2, y = f.y, w = f.w / 2, h = f.h } end,
+    tophalf = function(f) return { x = f.x, y = f.y, w = f.w, h = f.h / 2 } end,
+    bottomhalf = function(f) return { x = f.x, y = f.y + f.h / 2, w = f.w, h = f.h / 2 } end,
+    topleft = function(f) return { x = f.x, y = f.y, w = f.w / 2, h = f.h / 2 } end,
+    topright = function(f) return { x = f.x + f.w / 2, y = f.y, w = f.w / 2, h = f.h / 2 } end,
+    bottomleft = function(f) return { x = f.x, y = f.y + f.h / 2, w = f.w / 2, h = f.h / 2 } end,
+    bottomright = function(f) return { x = f.x + f.w / 2, y = f.y + f.h / 2, w = f.w / 2, h = f.h / 2 } end
+}
+
+-- Generic resize function that uses the lookup table
+function obj:_resizeWindow(win, position)
+    local action = resizeActions[position]
+    if not action then
+        print("Invalid position: " .. position)
+        return
+    end
+
     local screen = win:screen()
     local screenFrame = screen:frame()
-
-    win:setFrame({
-        x = screenFrame.x,
-        y = screenFrame.y,
-        w = screenFrame.w,
-        h = screenFrame.h
-    })
-end
-
-function obj:_leftHalf(win)
-    local screen = win:screen()
-    local screenFrame = screen:frame()
-
-    win:setFrame({
-        x = screenFrame.x,
-        y = screenFrame.y,
-        w = screenFrame.w / 2,
-        h = screenFrame.h
-    })
-end
-
-function obj:_rightHalf(win)
-    local screen = win:screen()
-    local screenFrame = screen:frame()
-
-    win:setFrame({
-        x = screenFrame.x + screenFrame.w / 2,
-        y = screenFrame.y,
-        w = screenFrame.w / 2,
-        h = screenFrame.h
-    })
-end
-
-function obj:_topHalf(win)
-    local screen = win:screen()
-    local screenFrame = screen:frame()
-
-    win:setFrame({
-        x = screenFrame.x,
-        y = screenFrame.y,
-        w = screenFrame.w,
-        h = screenFrame.h / 2
-    })
-end
-
-function obj:_bottomHalf(win)
-    local screen = win:screen()
-    local screenFrame = screen:frame()
-
-    win:setFrame({
-        x = screenFrame.x,
-        y = screenFrame.y + screenFrame.h / 2,
-        w = screenFrame.w,
-        h = screenFrame.h / 2
-    })
-end
-
--- Add functions for quarter screen positions
-function obj:_topLeft(win)
-    local screen = win:screen()
-    local screenFrame = screen:frame()
-    win:setFrame({
-        x = screenFrame.x,
-        y = screenFrame.y,
-        w = screenFrame.w / 2,
-        h = screenFrame.h / 2
-    })
-end
-
-function obj:_topRight(win)
-    local screen = win:screen()
-    local screenFrame = screen:frame()
-    win:setFrame({
-        x = screenFrame.x + screenFrame.w / 2,
-        y = screenFrame.y,
-        w = screenFrame.w / 2,
-        h = screenFrame.h / 2
-    })
-end
-
-function obj:_bottomLeft(win)
-    local screen = win:screen()
-    local screenFrame = screen:frame()
-    win:setFrame({
-        x = screenFrame.x,
-        y = screenFrame.y + screenFrame.h / 2,
-        w = screenFrame.w / 2,
-        h = screenFrame.h / 2
-    })
-end
-
-function obj:_bottomRight(win)
-    local screen = win:screen()
-    local screenFrame = screen:frame()
-    win:setFrame({
-        x = screenFrame.x + screenFrame.w / 2,
-        y = screenFrame.y + screenFrame.h / 2,
-        w = screenFrame.w / 2,
-        h = screenFrame.h / 2
-    })
+    win:setFrame(action(screenFrame))
 end
 
 --- MiroWindowsManager:bindHotkeys()
@@ -362,69 +275,69 @@ function obj:bindHotkeys(mapping)
 
         if action == "down" then
             if state == "fullscreen" or state == "tophalf" then
-                self:_bottomHalf(win)
+                self:_resizeWindow(win, "bottomhalf")
             elseif state == "topleft" then
-                self:_leftHalf(win)
+                self:_resizeWindow(win, "lefthalf")
             elseif state == "topright" then
-                self:_rightHalf(win)
+                self:_resizeWindow(win, "righthalf")
             elseif state == "lefthalf" then
-                self:_bottomLeft(win)
+                self:_resizeWindow(win, "bottomleft")
             elseif state == "righthalf" then
-                self:_bottomRight(win)
+                self:_resizeWindow(win, "bottomright")
             elseif state == "bottomleft" or state == "bottomhalf" then
-                self:_bottomLeft(win)
+                self:_resizeWindow(win, "bottomleft")
             elseif state == "bottomright" then
-                self:_bottomRight(win)
+                self:_resizeWindow(win, "bottomright")
             else
-                self:_bottomHalf(win)
+                self:_resizeWindow(win, "bottomhalf")
             end
         elseif action == "right" then
             if state == "fullscreen" or state == "lefthalf" then
-                self:_rightHalf(win)
+                self:_resizeWindow(win, "righthalf")
             elseif state == "topleft" then
-                self:_topRight(win)
+                self:_resizeWindow(win, "topright")
             elseif state == "bottomleft" then
-                self:_bottomRight(win)
+                self:_resizeWindow(win, "bottomright")
             elseif state == "tophalf" then
-                self:_topRight(win)
+                self:_resizeWindow(win, "topright")
             elseif state == "bottomhalf" then
-                self:_bottomRight(win)
+                self:_resizeWindow(win, "bottomright")
             elseif state == "righthalf" or state == "topright" or state == "bottomright" then
                 self:_cycleScreen(win, 1) -- Move to next screen
             else
-                self:_rightHalf(win)
+                self:_resizeWindow(win, "righthalf")
             end
         elseif action == "left" then
             if state == "fullscreen" or state == "righthalf" then
-                self:_leftHalf(win)
+                self:_resizeWindow(win, "lefthalf")
             elseif state == "topright" then
-                self:_topLeft(win)
+                self:_resizeWindow(win, "topleft")
             elseif state == "bottomright" then
-                self:_bottomLeft(win)
+                self:_resizeWindow(win, "bottomleft")
             elseif state == "tophalf" then
-                self:_topLeft(win)
+                self:_resizeWindow(win, "topleft")
             elseif state == "bottomhalf" then
-                self:_bottomLeft(win)
+                self:_resizeWindow(win, "bottomleft")
             elseif state == "lefthalf" or state == "topleft" or state == "bottomleft" then
                 self:_cycleScreen(win, -1) -- Move to previous screen
             else
-                self:_leftHalf(win)
+                self:_resizeWindow(win, "lefthalf")
             end
         elseif action == "up" then
             if state == "fullscreen" or state == "bottomhalf" then
-                self:_topHalf(win)
+                self:_resizeWindow(win, "tophalf")
             elseif state == "bottomleft" then
-                self:_leftHalf(win)
+                self:_resizeWindow(win, "lefthalf")
             elseif state == "bottomright" then
-                self:_rightHalf(win)
+                self:_resizeWindow(win, "righthalf")
             elseif state == "lefthalf" then
-                self:_topLeft(win)
+                self:_resizeWindow(win, "topleft")
             elseif state == "righthalf" then
-                self:_topRight(win)
+                self:_resizeWindow(win, "topright")
             elseif state == "tophalf" or state == "topleft" or state == "topright" then
-                self:_fullScreen(win) -- Go fullscreen if already top half/quarter
+                self:_resizeWindow(win, "fullscreen") -- Go fullscreen if already top half/quarter
             else
-                self:_topHalf(win)
+                self:_resizeWindow(win, "tophalf")
             end
         elseif action == "nextscreen" then
             self:_cycleScreen(win, 1) -- Move to next screen
