@@ -2,6 +2,15 @@
 
 With this script you will be able to move windows around your screen by using your keyboard!
 
+## Fork changes
+
+This fork keeps the original project history and adds a small set of behavior changes on top of it:
+
+- Arrow-key tiling includes direct quarter placements.
+- Repeated directional moves keep cycling between half and quarter positions.
+- Multi-monitor moves preserve quarter-screen placements.
+- The Spoon source includes Lua type annotations for better editor support.
+
 Windows can be resized to full-screen, resized in halves or in corners or moved to other screens in case of multiple monitors using your keyboard. 
 
 This can all be done by using a special (i.e. hyper) key in your keyboard and arrows. Other projects instead move windows in halves using arrows, and in corners using other counterintuitive shortcuts, like letters, which makes things confusing.
